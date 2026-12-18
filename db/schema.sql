@@ -20,6 +20,7 @@ ALTER TABLE cards ADD COLUMN IF NOT EXISTS cover_type text;
 ALTER TABLE cards ADD COLUMN IF NOT EXISTS cover_url text;
 ALTER TABLE cards ADD COLUMN IF NOT EXISTS cover_checked boolean NOT NULL DEFAULT false;
 ALTER TABLE cards ADD COLUMN IF NOT EXISTS cover_query text NOT NULL DEFAULT '';
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS description_version integer NOT NULL DEFAULT 1;
 CREATE INDEX IF NOT EXISTS cards_pending_idx ON cards (status, created_at);
 CREATE TABLE IF NOT EXISTS shelves (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

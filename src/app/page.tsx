@@ -11,7 +11,7 @@ type Card = {
   processing_error: string | null; search_note: string | null;
 };
 type Shelf = { id: string; name: string; count: number };
-const posterCategories = ["Кино", "Книги", "Игры"];
+const posterCategories = ["Кино", "Сериалы", "Книги", "Игры"];
 function cardStyle(category: string) {
   if (posterCategories.includes(category)) return "poster";
   if (category === "Музыка") return "album";

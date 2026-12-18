@@ -63,6 +63,17 @@ function matches(query, candidate) {
   return q.length > 1 && (q === c || c.startsWith(q + " ") || q.startsWith(c + " "));
 }
 
+function imageMatch(query, value) {
+  const normalize = word => word === "mobile" ? "laptop" : word;
+  const tokens = cleanTitle(query).split(" ").map(normalize).filter(word => word.length > 1 && !["nvidia","geforce","amd","intel","gpu","graphics","card","the"].includes(word));
+  const candidate = new Set(cleanTitle(value.replace(/^File:/i, "")).split(" ").map(normalize));
+  if (!tokens.length) return false;
+  const modifiers = ["ti","super","laptop","mobile","xt","xtx","pro","ultra","max"];
+  if (tokens.some(word => (/\d/.test(word) || modifiers.includes(word)) && !candidate.has(word))) return false;
+  if (["ti","super","laptop","mobile","xtx"].some(word => candidate.has(word) && !tokens.includes(word))) return false;
+  return tokens.filter(word => candidate.has(word)).length >= Math.ceil(tokens.length * 0.75);
+}
+
 async function linkedCover(original) {
   const response = await publicGet(original, 2 * 1024 * 1024);
   if (response.contentType.startsWith("image/")) return response.url;
@@ -107,7 +118,26 @@ async function wikiCover(query, category) {
   return null;
 }
 
-export async function collectCover(card, query = "") {
+async function commonsCover(query) {
+  const base = { action:"query", format:"json", formatversion:"2", prop:"imageinfo", iiprop:"url|mime", iiurlwidth:"800" };
+  const searches = [
+    { generator:"categorymembers", gcmtitle:"Category:" + query, gcmtype:"file", gcmlimit:"8" },
+    { generator:"search", gsrsearch:query, gsrnamespace:"6", gsrlimit:"8" },
+  ];
+  for (const search of searches) {
+    try {
+      const url = new URL("https://commons.wikimedia.org/w/api.php");
+      url.search = new URLSearchParams({...base,...search});
+      const result = await json(url.href);
+      const pages = (result.query?.pages || []).sort((a,b) => (a.index || 0) - (b.index || 0));
+      const match = pages.find(page => imageMatch(query,page.title) && page.imageinfo?.[0]?.mime?.startsWith("image/"));
+      if (match) return match.imageinfo[0].thumburl || match.imageinfo[0].url;
+    } catch {}
+  }
+  return null;
+}
+
+export async function collectCover(card, query = "", researchUrls = []) {
   if (card.image_type || card.category === "Заметки") return null;
   const candidates = [];
   const original = card.original.trim();
@@ -129,9 +159,22 @@ export async function collectCover(card, query = "") {
       if (cover) { candidates.push(cover); break; }
     }
   }
-  for (const candidate of candidates.filter(Boolean)) {
+  if (!candidates.some(Boolean) && !["Статьи","Заметки","Другое","Находка"].includes(card.category)) {
+    for (const title of titles.filter(value => !/^https?:/i.test(value))) {
+      const cover = await commonsCover(title);
+      if (cover) { candidates.push(cover); break; }
+    }
+  }
+  const relevant = researchUrls.filter(value => {
+    try { return titles.some(title => imageMatch(title, decodeURIComponent(new URL(value).pathname))); }
+    catch { return false; }
+  });
+  const fallbackPages = [...new Set(relevant)].slice(0, 3);
+  for (const candidate of candidates.filter(Boolean).concat(fallbackPages.map(url => ({page:url})))) {
     try {
-      const { bytes, url, contentType } = await publicGet(candidate, 8 * 1024 * 1024);
+      const imageUrl = typeof candidate === "string" ? candidate : await linkedCover(candidate.page);
+      if (!imageUrl || /placeholder|default[-_]?image|no[-_]?image/i.test(imageUrl)) continue;
+      const { bytes, url, contentType } = await publicGet(imageUrl, 8 * 1024 * 1024);
       if (!contentType.startsWith("image/")) continue;
       const image = sharp(bytes, { limitInputPixels: 25000000 });
       const metadata = await image.metadata();

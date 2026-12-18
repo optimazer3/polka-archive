@@ -15,8 +15,14 @@ export async function POST(request: Request) {
   if (!key) return Response.json({ error: "Введите API-ключ" }, { status: 400 });
   if (parsed.data.key) {
     try {
-      const result = await fetch(polzaUrl + "/models", { headers: { Authorization: "Bearer " + key }, signal: AbortSignal.timeout(15000), cache: "no-store" });
+      const result = await fetch(polzaUrl + "/chat/completions", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+        body: JSON.stringify({ model, messages: [{ role: "user", content: "Ответь OK" }], max_tokens: 32 }),
+        signal: AbortSignal.timeout(45000), cache: "no-store",
+      });
       if (!result.ok) return Response.json({ error: "Polza AI отклонил запрос (" + result.status + ")" }, { status: 400 });
+      await result.body?.cancel();
     } catch { return Response.json({ error: "Не удалось подключиться к Polza AI" }, { status: 502 }); }
   }
   await saveSettings({ key, search: parsed.data.search });

@@ -15,7 +15,7 @@ RUN npm ci --omit=dev
 COPY --from=build /app/.next ./.next
 COPY --from=build /app/public ./public
 COPY --from=build /app/db ./db
-COPY --from=build /app/src/lib/storage.mjs ./src/lib/storage.mjs
+COPY --from=build /app/src/lib ./src/lib
 COPY --from=build /app/worker.mjs ./worker.mjs
 RUN mkdir -p /app/data && chown node:node /app/data
 USER node

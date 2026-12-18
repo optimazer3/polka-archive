@@ -11,5 +11,5 @@ export function initialize() {
   return initialization;
 }
 
-export const cardFields = "id, title, original, category, description, tags, sources, image_type, image_name, status, processing_error, search_note, created_at";
+export const cardFields = "id, title, original, category, description, tags, image_type, image_name, cover_type, status, processing_error, search_note, created_at";
 export const validId = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);

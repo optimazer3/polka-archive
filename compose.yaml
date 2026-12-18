@@ -17,6 +17,7 @@ services:
   worker:
     image: shelf-app:local
     command: ["node", "worker.mjs"]
+    stop_grace_period: 6m
     restart: unless-stopped
     environment: *shelf-env
     volumes: *shelf-volumes

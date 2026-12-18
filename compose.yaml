@@ -1,12 +1,28 @@
 services:
   app:
     build: .
+    image: shelf-app:local
     restart: unless-stopped
-    environment:
+    environment: &shelf-env
       DATABASE_URL: postgresql://shelf:${POSTGRES_PASSWORD}@db:5432/shelf
+      SHELF_DATA_DIR: /app/data
+      POLZA_MODEL: ${POLZA_MODEL:-qwen/qwen4-35b-a3b}
+    volumes: &shelf-volumes
+      - shelf_data:/app/data
     ports:
       - "127.0.0.1:3082:3000"
     depends_on:
+      db:
+        condition: service_healthy
+  worker:
+    image: shelf-app:local
+    command: ["node", "worker.mjs"]
+    restart: unless-stopped
+    environment: *shelf-env
+    volumes: *shelf-volumes
+    depends_on:
+      app:
+        condition: service_started
       db:
         condition: service_healthy
   db:
@@ -25,3 +41,4 @@ services:
       - postgres_data:/var/lib/postgresql/data
 volumes:
   postgres_data:
+  shelf_data:

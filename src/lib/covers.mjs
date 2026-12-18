@@ -77,6 +77,12 @@ async function linkedCover(original) {
   return null;
 }
 
+function coverTitles(query, title) {
+  const parenthetical = [...title.matchAll(/\(([^)]+)\)/g)].map(match => match[1]).filter(value => /[a-z]/i.test(value));
+  const quoted = title.match(/«([^»]+)»|"([^"]+)"/);
+  const primary = title.split(/\s+[—–]\s+/)[0].trim();
+  return [...new Set([query, ...parenthetical, quoted?.[1] || quoted?.[2], primary].filter(Boolean).map(value => value.trim().slice(0,180)))].slice(0, 3);
+}
 async function bookCover(query) {
   const url = new URL("https://openlibrary.org/search.json");
   url.search = new URLSearchParams({ title: query, fields: "title,cover_i", limit: "5" });
@@ -108,12 +114,20 @@ export async function collectCover(card, query = "") {
   if (/^https?:\/\/[^\s]+$/i.test(original)) {
     try { candidates.push(await linkedCover(original)); } catch {}
   }
-  const title = (query || card.title).trim().slice(0, 180);
+  const titles = coverTitles(query, card.title);
   if (card.category === "Книги") {
-    try { candidates.push(await bookCover(title.replace(/\s*\([^)]*\)\s*$/, ""))); } catch {}
+    for (const title of titles) {
+      try {
+        const cover = await bookCover(title);
+        if (cover) { candidates.push(cover); break; }
+      } catch {}
+    }
   }
-  if (title && !/^https?:/i.test(title) && !["Статьи","Заметки","Другое","Находка"].includes(card.category)) {
-    candidates.push(await wikiCover(title, card.category));
+  if (!candidates.some(Boolean) && !["Статьи","Заметки","Другое","Находка"].includes(card.category)) {
+    for (const title of titles.filter(value => !/^https?:/i.test(value))) {
+      const cover = await wikiCover(title, card.category);
+      if (cover) { candidates.push(cover); break; }
+    }
   }
   for (const candidate of candidates.filter(Boolean)) {
     try {
